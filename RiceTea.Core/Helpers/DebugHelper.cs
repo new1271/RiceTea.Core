@@ -53,7 +53,7 @@ public static class DebugHelper
     [Conditional("DEBUG")]
     public static void Assert([DoesNotReturnIf(false)] bool condition)
     {
-        if (condition)
+        if (!condition)
             Debug.Fail(string.Empty, string.Empty);
     }
 
@@ -61,7 +61,7 @@ public static class DebugHelper
     [Conditional("DEBUG")]
     public static void Assert([DoesNotReturnIf(false)] bool condition, string? message)
     {
-        if (condition)
+        if (!condition)
             Debug.Fail(message, string.Empty);
     }
 
@@ -69,7 +69,7 @@ public static class DebugHelper
     [Conditional("DEBUG")]
     public static void Assert([DoesNotReturnIf(false)] bool condition, string? message, string detailMessage)
     {
-        if (condition)
+        if (!condition)
             Debug.Fail(message, detailMessage);
     }
 
