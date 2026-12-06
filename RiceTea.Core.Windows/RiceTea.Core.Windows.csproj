@@ -56,13 +56,13 @@
 		<PackageReference Include="InlineIL.Fody" Version="1.10.2">
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
-		<PackageReference Include="InlineMethod.Fody" Version="0.8.7">
+		<PackageReference Include="InlineMethod.Fody" Version="0.8.9">
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
 		<PackageReference Include="Absence.Fody" Version="2.0.11">
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
-		<PackageReference Include="PolySharp" Version="1.16.0">
+		<PackageReference Include="PolySharp" Version="1.17.1">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
