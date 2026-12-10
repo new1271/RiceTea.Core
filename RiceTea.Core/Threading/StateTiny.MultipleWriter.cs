@@ -9,7 +9,7 @@ namespace RiceTea.Core.Threading;
 partial class StateTiny
 {
     [StructLayout(LayoutKind.Auto)]
-    public struct MultipleWriter<T> where T : struct
+    public struct MultipleWriter<T> : IState<T> where T : struct
     {
         private Lock? _writerLock; // 支援無初始化啟動
         private Base<T> _base;
@@ -21,6 +21,18 @@ partial class StateTiny
             _base = new Base<T>(value);
         }
 
+        public T Value
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            readonly get => _base.Value;
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            set
+            {
+                lock (GetWriterLock())
+                    _base.Value = value;
+            }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly T GetValueUnsafe() => _base.GetValueUnsafe();
 
@@ -29,40 +41,45 @@ partial class StateTiny
         public readonly ref readonly T GetValueReferenceUnsafe() => ref _base.GetValueReferenceUnsafe();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public Lock GetWriterLock() 
+        private Lock GetWriterLock()
             => _writerLock ?? LazyTinyHelper.InitializeAndReturn(ref _writerLock, static () => new Lock(), threadSafe: true, syncLock: null);
 
-        public T Value
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public T Exchange(T value)
         {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            readonly get => _base.GetValue();
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set
-            {
-                lock (GetWriterLock())
-                    _base.SetValue(value);
-            }
+            lock (GetWriterLock())
+                return _base.Exchange(value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public T CompareExchange(T value, T comparand)
+        {
+            lock (GetWriterLock())
+                return _base.CompareExchange(value, comparand);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Update(Func<T, T> updateFactory)
         {
-            T value = updateFactory.Invoke(_base.GetValue(out nuint version));
+            T value = updateFactory.Invoke(_base.GetValueAndVersion(out nuint version));
             lock (GetWriterLock())
             {
                 if (_base.TrySetValue(value, version))
                     return;
-                _base.SetValue(updateFactory.Invoke(_base.GetValueUnsafe()));
+                _base.Value = updateFactory.Invoke(_base.GetValueUnsafe());
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Update<TState>(Func<T, TState, T> updateFactory, TState state)
         {
-            T value = updateFactory.Invoke(_base.GetValue(out nuint version), state);
+            T value = updateFactory.Invoke(_base.GetValueAndVersion(out nuint version), state);
             lock (GetWriterLock())
             {
                 if (_base.TrySetValue(value, version))
                     return;
-                _base.SetValue(updateFactory.Invoke(_base.GetValueUnsafe(), state));
+                _base.Value = updateFactory.Invoke(_base.GetValueUnsafe(), state);
             }
         }
     }

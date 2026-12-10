@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -77,6 +78,52 @@ internal static class StateHelper
         valueRef = value;
         Atomics.Write(ref versionRef, version + 2);
         return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static T Exchange<T>(ref T valueRef, ref nuint versionRef, T value) where T : struct // 上層會保證獨佔，這裡壓根不需要防止多執行緒競爭，只需要保證寫入能及時被看見即可
+    {
+        nuint version = Atomics.Read(ref versionRef);
+        DebugHelper.ThrowIf(CheckVersionInLocked(version % 2));
+
+        Atomics.Write(ref versionRef, version + 1);
+        value = Cells.Exchange(ref valueRef, value);
+        Atomics.Write(ref versionRef, version + 2);
+        return value;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static T CompareExchange<T>(ref T valueRef, ref nuint versionRef, T value, T comparand) where T : struct // 上層會保證獨佔，這裡壓根不需要防止多執行緒競爭，只需要保證寫入能及時被看見即可
+    {
+        nuint version = Atomics.Read(ref versionRef);
+        DebugHelper.ThrowIf(CheckVersionInLocked(version % 2));
+
+        Atomics.Write(ref versionRef, version + 1);
+        value = Cells.CompareExchange(ref valueRef, value, comparand);
+        Atomics.Write(ref versionRef, version + 2);
+        return value;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void Update<T>(ref T valueRef, ref nuint versionRef, Func<T, T> updateFactory) where T : struct // 上層會保證獨佔，這裡壓根不需要防止多執行緒競爭，只需要保證寫入能及時被看見即可
+    {
+        nuint version = Atomics.Read(ref versionRef);
+        DebugHelper.ThrowIf(CheckVersionInLocked(version % 2));
+
+        Atomics.Write(ref versionRef, version + 1);
+        valueRef = updateFactory.Invoke(valueRef);
+        Atomics.Write(ref versionRef, version + 2);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void Update<T, TState>(ref T valueRef, ref nuint versionRef, Func<T, TState, T> updateFactory, TState state) where T : struct // 上層會保證獨佔，這裡壓根不需要防止多執行緒競爭，只需要保證寫入能及時被看見即可
+    {
+        nuint version = Atomics.Read(ref versionRef);
+        DebugHelper.ThrowIf(CheckVersionInLocked(version % 2));
+
+        Atomics.Write(ref versionRef, version + 1);
+        valueRef = updateFactory.Invoke(valueRef, state);
+        Atomics.Write(ref versionRef, version + 2);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
