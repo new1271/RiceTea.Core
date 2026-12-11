@@ -8,7 +8,7 @@ namespace RiceTea.Core.Threading;
 partial class StateTiny
 {
     [StructLayout(LayoutKind.Auto)]
-    public struct SingleWriter<T> where T : struct
+    public struct SingleWriter<T> : IState<T> where T : struct
     {
         private Base<T> _base;
 
@@ -18,9 +18,9 @@ partial class StateTiny
         public T Value
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            readonly get => _base.GetValue();
+            readonly get => _base.Value;
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            set => _base.SetValue(value);
+            set => _base.Value = value;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -31,11 +31,15 @@ partial class StateTiny
         public readonly ref readonly T GetValueReferenceUnsafe() => ref _base.GetValueReferenceUnsafe();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Update(Func<T, T> updateFactory)
-            => _base.SetValue(updateFactory.Invoke(_base.GetValueUnsafe()));
+        public T Exchange(T value) => _base.Exchange(value);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Update<TState>(Func<T, TState, T> updateFactory, TState state)
-            => _base.SetValue(updateFactory.Invoke(_base.GetValueUnsafe(), state));
+        public T CompareExchange(T value, T comparand) => _base.CompareExchange(value, comparand);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Update(Func<T, T> updateFactory) => _base.Update(updateFactory);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Update<TState>(Func<T, TState, T> updateFactory, TState state) => _base.Update(updateFactory, state);
     }
 }

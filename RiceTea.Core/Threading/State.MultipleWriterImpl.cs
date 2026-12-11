@@ -13,7 +13,6 @@ partial class State
 
         public override T Value
         {
-            get => GetValue();
             set
             {
                 lock (_writerLock)
@@ -41,6 +40,18 @@ partial class State
                     return;
                 SetValue(updateFactory.Invoke(GetValueUnsafe(), state));
             }
+        }
+
+        public override T Exchange(T value)
+        {
+            lock (_writerLock)
+                return base.Exchange(value);
+        }
+
+        public override T CompareExchange(T value, T comparand)
+        {
+            lock (_writerLock)
+                return base.CompareExchange(value, comparand);
         }
     }
 }
