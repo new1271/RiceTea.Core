@@ -35,6 +35,7 @@ partial class ArrayPoolExtensions
 #if NET8_0_OR_GREATER
                    IImmutableStack<T> _ or IImmutableQueue<T> _ => FromEnumerable_Core(_this, enumerable),
 #endif
+                   ILockableEnumerable<T> lockable => FromLockableEnumerable(_this, lockable),
                    ILockable lockable => FromEnumerable_ModernLock(_this, enumerable, lockable),
                    IMonitorLockable lockable => FromEnumerable_MonitorLock(_this, enumerable, lockable),
                    IEnumerator<T> _ => FromEnumerable_MayBeSingleshot(_this, enumerable),
@@ -75,6 +76,13 @@ partial class ArrayPoolExtensions
         {
             using Lock.Scope scope = enumerable.EnterLockScope();
             return IndirectDispatch_NoThreadSafe(_this, enumerable.Items);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static ArrayPool<T>.RentScope FromLockableEnumerable(ArrayPool<T> _this, ILockableEnumerable<T> enumerable)
+        {
+            using Lock.Scope scope = enumerable.EnterLockScope();
+            return FromEnumerator(_this, enumerable.GetEnumeratorWithoutLock());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
