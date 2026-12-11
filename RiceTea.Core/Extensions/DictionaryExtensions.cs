@@ -39,6 +39,19 @@ public static class DictionaryExtensions
         _this.Add(key, value);
         return true;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool Remove<TKey, TValue>(this Dictionary<TKey, TValue> _this, TKey key, out TValue value)
+    {
+        if (!_this.ContainsKey(key))
+        {
+            value = default(TValue)!;
+            return false;
+        }
+        value = _this[key];
+        _this.Remove(key);
+        return true;
+    }
 #endif
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
