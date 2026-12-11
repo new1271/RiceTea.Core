@@ -674,9 +674,55 @@ public static class LinqExtensions
 
         public Lock.Scope EnterLockScope() => _lockable.EnterLockScope();
 
-        public IEnumerator<T> GetEnumerator() => _items.GetEnumerator();
+        public IEnumerator<T> GetEnumerator() => new Enumerator(this);
 
-        IEnumerator IEnumerable.GetEnumerator() => _items.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => new Enumerator(this);
+
+        IEnumerator<T> ILockableEnumerable<T>.GetEnumeratorWithoutLock() => _items.GetEnumerator();
+
+        public sealed class Enumerator : IEnumerator<T>
+        {
+            private readonly EnumerableWithLockable<T> _owner;
+            private readonly IEnumerator<T> _enumerator;
+
+            public Enumerator(EnumerableWithLockable<T> owner)
+            {
+                _owner = owner;
+
+                using var scope = owner.EnterLockScope();
+                _enumerator = owner._items.GetEnumerator();
+            }
+
+            public T Current
+            {
+                get
+                {
+                    using var scope = _owner.EnterLockScope();
+                    IEnumerator<T> enumerator = _enumerator;
+                    return enumerator.Current;
+                }
+            }
+
+            object? IEnumerator.Current => Current;
+
+            public bool MoveNext()
+            {
+                using var scope = _owner.EnterLockScope();
+                return _enumerator.MoveNext();
+            }
+
+            public void Reset()
+            {
+                using var scope = _owner.EnterLockScope();
+                _enumerator.Reset();
+            }
+
+            public void Dispose()
+            {
+                using var scope = _owner.EnterLockScope();
+                _enumerator.Dispose();
+            }
+        }
     }
 
     private sealed class EnumerableWithMonitorLockable<T> : IMonitorLockableEnumerable<T>
@@ -695,5 +741,49 @@ public static class LinqExtensions
         public IEnumerator<T> GetEnumerator() => _items.GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => _items.GetEnumerator();
+
+        public sealed class Enumerator : IEnumerator<T>
+        {
+            private readonly EnumerableWithMonitorLockable<T> _owner;
+            private readonly IEnumerator<T> _enumerator;
+
+            public Enumerator(EnumerableWithMonitorLockable<T> owner)
+            {
+                _owner = owner;
+
+                using var scope = owner.EnterLockScope();
+                _enumerator = owner._items.GetEnumerator();
+            }
+
+            public T Current
+            {
+                get
+                {
+                    using var scope = _owner.EnterLockScope();
+                    IEnumerator<T> enumerator = _enumerator;
+                    return enumerator.Current;
+                }
+            }
+
+            object? IEnumerator.Current => Current;
+
+            public bool MoveNext()
+            {
+                using var scope = _owner.EnterLockScope();
+                return _enumerator.MoveNext();
+            }
+
+            public void Reset()
+            {
+                using var scope = _owner.EnterLockScope();
+                _enumerator.Reset();
+            }
+
+            public void Dispose()
+            {
+                using var scope = _owner.EnterLockScope();
+                _enumerator.Dispose();
+            }
+        }
     }
 }

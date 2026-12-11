@@ -25,13 +25,13 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
     {
         get
         {
-            lock (_lock)
-                return _list[index];
+            using var scope = EnterLockScope();
+            return _list[index];
         }
         set
         {
-            lock (_lock)
-                _list[index] = value;
+            using var scope = EnterLockScope();
+            _list[index] = value;
         }
     }
 
@@ -39,8 +39,8 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
     {
         get
         {
-            lock (_lock)
-                return _list.Count;
+            using var scope = EnterLockScope();
+            return _list.Count;
         }
     }
 
@@ -48,8 +48,8 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
     {
         get
         {
-            lock (_lock)
-                return _list.IsReadOnly;
+            using var scope = EnterLockScope();
+            return _list.IsReadOnly;
         }
     }
 
@@ -59,26 +59,26 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
 
     public void Add(T item)
     {
-        lock (_lock)
-            _list.Add(item);
+        using var scope = EnterLockScope();
+        _list.Add(item);
     }
 
     public void Clear()
     {
-        lock (_lock)
-            _list.Clear();
+        using var scope = EnterLockScope();
+        _list.Clear();
     }
 
     public bool Contains(T item)
     {
-        lock (_lock)
-            return _list.Contains(item);
+        using var scope = EnterLockScope();
+        return _list.Contains(item);
     }
 
     public void CopyTo(T[] array, int arrayIndex)
     {
-        lock (_lock)
-            _list.CopyTo(array, arrayIndex);
+        using var scope = EnterLockScope();
+        _list.CopyTo(array, arrayIndex);
     }
 
     public Lock.Scope EnterLockScope() => _lock.EnterScope();
@@ -87,26 +87,26 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
 
     public int IndexOf(T item)
     {
-        lock (_lock)
-            return _list.IndexOf(item);
+        using var scope = EnterLockScope();
+        return _list.IndexOf(item);
     }
 
     public void Insert(int index, T item)
     {
-        lock (_lock)
-            _list.Insert(index, item);
+        using var scope = EnterLockScope();
+        _list.Insert(index, item);
     }
 
     public bool Remove(T item)
     {
-        lock (_lock)
-            return _list.Remove(item);
+        using var scope = EnterLockScope();
+        return _list.Remove(item);
     }
 
     public void RemoveAt(int index)
     {
-        lock (_lock)
-            _list.RemoveAt(index);
+        using var scope = EnterLockScope();
+        _list.RemoveAt(index);
     }
 
     void ICollection.CopyTo(Array array, int index)
@@ -123,30 +123,30 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
 
     IEnumerator<T> IEnumerable<T>.GetEnumerator() => GetEnumerator();
 
+    IEnumerator<T> ILockableEnumerable<T>.GetEnumeratorWithoutLock() => _list.GetEnumerator();
+
     public sealed class Enumerator : IEnumerator<T>
     {
+        private readonly SyncList<T, TList> _owner;
         private readonly TList _list;
-        private readonly Lock _lock;
 
         private IEnumerator<T>? _enumerator;
 
-        public Enumerator(SyncList<T, TList> list)
+        public Enumerator(SyncList<T, TList> owner)
         {
-            _list = list._list;
-            _lock = list._lock;
+            _owner = owner;
+            _list = owner._list;
         }
 
         public T Current
         {
             get
             {
-                lock (_lock)
-                {
-                    IEnumerator<T>? enumerator = _enumerator;
-                    if (enumerator is null)
-                        return InvalidOperationException.Throw<T>();
-                    return enumerator.Current;
-                }
+                using var scope = _owner.EnterLockScope();
+                IEnumerator<T>? enumerator = _enumerator;
+                if (enumerator is null)
+                    return InvalidOperationException.Throw<T>();
+                return enumerator.Current;
             }
         }
 
@@ -154,22 +154,20 @@ public class SyncList<T, TList> : IList<T>, ICollection, ILockableEnumerable<T> 
 
         public bool MoveNext()
         {
-            lock (_lock)
+            using var scope = _owner.EnterLockScope();
+            IEnumerator<T>? enumerator = _enumerator;
+            if (enumerator is null)
             {
-                IEnumerator<T>? enumerator = _enumerator;
-                if (enumerator is null)
-                {
-                    enumerator = _list.GetEnumerator();
-                    _enumerator = enumerator;
-                }
-                return enumerator.MoveNext();
+                enumerator = _list.GetEnumerator();
+                _enumerator = enumerator;
             }
+            return enumerator.MoveNext();
         }
 
         public void Reset()
         {
-            lock (_lock)
-                DisposeHelper.SwapDispose(ref _enumerator);
+            using var scope = _owner.EnterLockScope();
+            DisposeHelper.SwapDispose(ref _enumerator);
         }
 
         public void Dispose() => Reset();
