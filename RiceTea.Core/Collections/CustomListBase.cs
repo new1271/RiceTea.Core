@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
+using RiceTea.Core.Extensions;
 using RiceTea.Core.Helpers;
 using RiceTea.Core.Native;
 
@@ -201,6 +202,32 @@ public abstract unsafe class CustomListBase<T> : IList<T>, IReadOnlyList<T>, IAd
         T[] array = _array;
         fixed (T* destination = array)
             UnsafeHelper.CopyBlockUnaligned(destination + index, ptr + startIndex, count * UnsafeHelper.SizeOf<T>());
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AddRange(ref readonly T reference, int startIndex, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (count == 0)
+            return;
+
+        int index = _count;
+        _count = index + count;
+        EnsureCapacity();
+        SequenceHelper.Copy(in UnsafeHelper.AddTypedOffsetAsReadOnly(in reference, startIndex), ref _array.AsUnsafeRef()[index], (nuint)count);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AddRange(ref readonly T reference, nuint startIndex, nuint count)
+    {
+        if (count == 0)
+            return;
+
+        nuint index = MathHelper.MakeUnsigned(_count);
+        _count = unchecked((int)MathHelper.MakeSigned(index + count));
+        EnsureCapacity();
+        SequenceHelper.Copy(in UnsafeHelper.AddTypedOffsetAsReadOnly(in reference, startIndex), ref _array.AsUnsafeRef()[index], count);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
