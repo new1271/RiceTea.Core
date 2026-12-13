@@ -14,15 +14,7 @@ public struct ReaderWriterLockTiny
     {
         if (Atomics.Increment(ref _readerCounter) == 0)
             InvalidOperationException.Throw("The readerCounter is overflowed!");
-        EnterWriterBarrier();
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void EnterReaderLock(out bool spinned)
-    {
-        if (Atomics.Increment(ref _readerCounter) == 0)
-            InvalidOperationException.Throw("The readerCounter is overflowed!");
-        spinned = EnterWriterBarrier();
+        SpinUntilWriterUnlocked();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -30,20 +22,19 @@ public struct ReaderWriterLockTiny
     {
         if (Atomics.Decrement(ref _readerCounter) == ulong.MaxValue)
             InvalidOperationException.Throw("The readerCounter is underflowed!");
-        LeaveWriterBarrier();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void EnterWriterLock()
     {
-        EnterWriterBarrier();
+        Atomics.Write(ref _writerBarrier, 1); // 由外部來保證寫入唯一性
         SpinUntilReaderTurnsZero();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void LeaveWriterLock()
     {
-        LeaveWriterBarrier();
+        Atomics.Write(ref _writerBarrier, 0); // 由外部來保證寫入唯一性
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -65,15 +56,11 @@ public struct ReaderWriterLockTiny
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool EnterWriterBarrier()
+    private void SpinUntilWriterUnlocked()
     {
         ref nuint barrierRef = ref _writerBarrier;
-        if (Atomics.CompareExchange(ref barrierRef, 1, 0) != 0)
-        {
+        if (Atomics.Read(ref barrierRef) != 0)
             Core(ref barrierRef);
-            return true;
-        }
-        return false;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         static void Core(ref nuint barrierRef)
@@ -82,10 +69,7 @@ public struct ReaderWriterLockTiny
             do
             {
                 wait.SpinOnce();
-            } while (Atomics.CompareExchange(ref barrierRef, 1, 0) != 0);
+            } while (Atomics.Read(ref barrierRef) != 0);
         }
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void LeaveWriterBarrier() => Atomics.Write(ref _writerBarrier, 0);
 }
