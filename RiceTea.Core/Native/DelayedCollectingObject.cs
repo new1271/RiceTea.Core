@@ -1,88 +1,141 @@
 using System;
 using System.Threading;
 
-using InlineMethod;
-
 namespace RiceTea.Core.Native;
 
 public abstract class DelayedCollectingObject : ICheckableDisposable
 {
-    private ulong _disposed, _created, _refCount, _lastDerefTime;
+    private readonly Lock _syncLock = new();
 
-    public bool IsDisposed => CheckDisposed();
+    private ulong _refCount, _lastDerefTime;
+    private bool _disposed, _created;
 
-    public bool IsCreated => Volatile.Read(ref _created) > 0;
+    public bool IsDisposed => _disposed;
 
-    public bool IsInReference => Atomics.Read(ref _refCount) > 0;
+    public bool IsInReference => _refCount > 0;
 
     public ulong LastDereferenceTime => Atomics.Read(ref _lastDerefTime);
 
     protected DelayedCollectingObject()
     {
-        _disposed = 0;
-        _created = 0;
         _refCount = 0;
         _lastDerefTime = 0;
     }
 
     public void AddRef()
     {
-        if (CheckDisposed() || Atomics.LimitedIncrement(ref _refCount, ulong.MaxValue) != 1 || !TryGenerateObject())
+        if (_disposed)
             return;
-        DelayedCollector.Instance.AddObject(this);
+
+        lock (_syncLock)
+        {
+            if (_disposed)
+                return;
+
+            ulong refCount = _refCount;
+            switch (refCount)
+            {
+                case 0:
+                    if (!_created)
+                    {
+                        GenerateObject();
+                        _created = true;
+                    }
+                    DelayedCollector.Instance.AddObject(this);
+                    _refCount = 1;
+                    break;
+                case ulong.MaxValue:
+                    InvalidOperationException.Throw("Reaches the maximum of reference counting!");
+                    return;
+                default:
+                    _refCount = refCount + 1;
+                    break;
+            }
+        }
     }
 
     public void RemoveRef()
     {
-        if (CheckDisposed() || Atomics.LimitedDecrement(ref _refCount, 0) != 0)
+        if (_disposed)
             return;
-        Atomics.Write(ref _lastDerefTime, NativeMethods.GetTicksForSystem());
+
+        lock (_syncLock)
+        {
+            if (_disposed)
+                return;
+
+            ulong refCount = _refCount;
+            switch (refCount)
+            {
+                case 0:
+                    InvalidOperationException.Throw("Reaches the minimum of reference counting!");
+                    return;
+                case 1:
+                    Atomics.Write(ref _lastDerefTime, NativeMethods.GetTicksForSystem());
+                    _refCount = 0;
+                    break;
+                default:
+                    _refCount = refCount - 1;
+                    break;
+            }
+        }
     }
 
     internal void RemoveObject()
     {
-        if (CheckDisposed())
+        if (_disposed)
             return;
-        TryDestroyObject();
-    }
 
-    [Inline(InlineBehavior.Remove)]
-    private bool TryGenerateObject()
-    {
-        if (Atomics.Exchange(ref _created, ulong.MaxValue) != 0)
-            return false;
-        GenerateObject();
-        return true;
-    }
+        lock (_syncLock)
+        {
+            if (_disposed)
+                return;
 
-    [Inline(InlineBehavior.Remove)]
-    private void TryDestroyObject()
-    {
-        if (Atomics.Exchange(ref _created, 0) == 0)
-            return;
-        DestroyObject();
+            ulong refCount = _refCount;
+            if (refCount == 0)
+            {
+                DestroyObject();
+                _created = false;
+            }
+            else
+            {
+                DelayedCollector.Instance.AddObject(this);
+            }
+        }
     }
 
     protected abstract void GenerateObject();
 
     protected abstract void DestroyObject();
 
-    [Inline(InlineBehavior.Remove)]
-    private bool CheckDisposed() => Volatile.Read(ref _disposed) != 0;
+    protected virtual void DisposeCore(bool disposing) { }
 
-    protected virtual void Dispose(bool disposing)
+    ~DelayedCollectingObject()
     {
-        if (IsInReference && disposing)
-            return;
-        if (Atomics.CompareExchange(ref _disposed, 1, 0) == 0)
-            TryDestroyObject();
-    }
+        lock (_syncLock)
+        {
+            if (Cells.Exchange(ref _disposed, true))
+                return;
 
-    ~DelayedCollectingObject() => Dispose(disposing: false);
+            if (Cells.Exchange(ref _created, false))
+                RemoveObject();
+
+            DisposeCore(disposing: false);
+        }
+    }
 
     public void Dispose()
     {
-        Dispose(disposing: true);
+        lock (_syncLock)
+        {
+            if (_refCount == 0 || Cells.Exchange(ref _disposed, true))
+                return;
+
+            if (Cells.Exchange(ref _created, false))
+                RemoveObject();
+
+            DisposeCore(disposing: true);
+        }
         GC.SuppressFinalize(this);
     }
 }
