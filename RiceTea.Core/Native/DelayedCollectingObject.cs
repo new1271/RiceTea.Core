@@ -118,7 +118,7 @@ public abstract class DelayedCollectingObject : ICheckableDisposable
                 return;
 
             if (Cells.Exchange(ref _created, false))
-                RemoveObject();
+                DestroyObject();
 
             DisposeCore(disposing: false);
         }
@@ -132,7 +132,7 @@ public abstract class DelayedCollectingObject : ICheckableDisposable
                 return;
 
             if (Cells.Exchange(ref _created, false))
-                RemoveObject();
+                DestroyObject();
 
             DisposeCore(disposing: true);
         }
