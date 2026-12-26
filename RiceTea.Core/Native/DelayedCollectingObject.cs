@@ -24,13 +24,20 @@ public abstract class DelayedCollectingObject : ICheckableDisposable
 
     public void AddRef()
     {
-        if (_disposed)
+        if (TryAddRef())
             return;
+        InvalidOperationException.Throw("Reaches the maximum of reference counting!");
+    }
+
+    public bool TryAddRef()
+    {
+        if (_disposed)
+            return true;
 
         lock (_syncLock)
         {
             if (_disposed)
-                return;
+                return true;
 
             ulong refCount = _refCount;
             switch (refCount)
@@ -46,30 +53,38 @@ public abstract class DelayedCollectingObject : ICheckableDisposable
                     break;
                 case ulong.MaxValue:
                     InvalidOperationException.Throw("Reaches the maximum of reference counting!");
-                    return;
+                    return false;
                 default:
                     _refCount = refCount + 1;
                     break;
             }
         }
+
+        return true;
     }
 
     public void RemoveRef()
     {
-        if (_disposed)
+        if (TryRemoveRef())
             return;
+        InvalidOperationException.Throw("Reaches the minimum of reference counting!");
+    }
+
+    public bool TryRemoveRef()
+    {
+        if (_disposed)
+            return true;
 
         lock (_syncLock)
         {
             if (_disposed)
-                return;
+                return true;
 
             ulong refCount = _refCount;
             switch (refCount)
             {
                 case 0:
-                    InvalidOperationException.Throw("Reaches the minimum of reference counting!");
-                    return;
+                    return false;
                 case 1:
                     Atomics.Write(ref _lastDerefTime, NativeMethods.GetTicksForSystem());
                     _refCount = 0;
@@ -79,6 +94,8 @@ public abstract class DelayedCollectingObject : ICheckableDisposable
                     break;
             }
         }
+
+        return true;
     }
 
     internal void RemoveObject()

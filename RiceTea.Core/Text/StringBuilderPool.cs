@@ -51,7 +51,7 @@ internal sealed class StringBuilderPool : IPool<StringBuilder>
     {
         StringBuilderLocal local = _localGroups.Value;
         local.Queue.Enqueue(obj.Clear());
-        local.Call.RemoveRef();
+        local.Call.TryRemoveRef();
     }
 
     private sealed record class StringBuilderLocal(
