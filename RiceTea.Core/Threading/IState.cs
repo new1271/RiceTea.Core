@@ -8,7 +8,10 @@ public interface IState<T> where T : struct
     T Value { get; set; }
 
     [UnscopedRef]
-    ref readonly T GetValueReferenceUnsafe();
+    ref T GetValueReferenceUnsafe();
+
+    [UnscopedRef]
+    ref readonly T GetValueReferenceAsReadOnlyUnsafe();
 
     T GetValueUnsafe();
 

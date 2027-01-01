@@ -38,7 +38,11 @@ partial class StateTiny
 
         [UnscopedRef]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly ref readonly T GetValueReferenceUnsafe() => ref _base.GetValueReferenceUnsafe();
+        public ref T GetValueReferenceUnsafe() => ref _base.GetValueReferenceUnsafe();
+
+        [UnscopedRef]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly ref readonly T GetValueReferenceAsReadOnlyUnsafe() => ref _base.GetValueReferenceAsReadOnlyUnsafe();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private Lock GetWriterLock()

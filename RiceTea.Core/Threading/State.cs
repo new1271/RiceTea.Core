@@ -22,7 +22,10 @@ public closed class State<T> : IState<T> where T : struct
     public T GetValueUnsafe() => _value;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ref readonly T GetValueReferenceUnsafe() => ref _value;
+    public ref T GetValueReferenceUnsafe() => ref _value;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref readonly T GetValueReferenceAsReadOnlyUnsafe() => ref _value;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected T GetValue() => StateHelper.GetValue(in _value, in _version);

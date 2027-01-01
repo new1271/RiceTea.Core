@@ -15,7 +15,7 @@ partial class Swapable
             _barrier = 0;
         }
 
-        public T Value => _state.GetValueReferenceUnsafe().Front;
+        public T Value => _state.GetValueReferenceAsReadOnlyUnsafe().Front;
 
         public T Swap()
         {

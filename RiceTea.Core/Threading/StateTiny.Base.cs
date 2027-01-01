@@ -28,7 +28,11 @@ partial class StateTiny
 
         [UnscopedRef]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly ref readonly T GetValueReferenceUnsafe() => ref _value;
+        public ref T GetValueReferenceUnsafe() => ref _value;
+
+        [UnscopedRef]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly ref readonly T GetValueReferenceAsReadOnlyUnsafe() => ref _value;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly T GetValueAndVersion(out nuint version) => StateHelper.GetValue(in _value, in _version, out version);
